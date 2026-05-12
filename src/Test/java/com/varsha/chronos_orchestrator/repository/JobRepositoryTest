@@ -1,0 +1,88 @@
+package com.varsha.chronos_orchestrator.repository;
+
+import com.varsha.chronos_orchestrator.entity.Job;
+import com.varsha.chronos_orchestrator.enums.JobStatus;
+import com.varsha.chronos_orchestrator.enums.JobType;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@DataJpaTest
+class JobRepositoryTest {
+
+    @Autowired
+    private JobRepository jobRepository;
+
+    @Test
+    void shouldFindScheduledJobs() {
+
+        Job job = Job.builder()
+                .name("Repo Test Job")
+                .jobType(JobType.EMAIL)
+                .payload("SUCCESS")
+                .status(JobStatus.SCHEDULED)
+                .nextRunTime(
+                        LocalDateTime.now()
+                                .minusMinutes(1)
+                )
+                .build();
+
+        jobRepository.save(job);
+
+        List<Job> jobs =
+                jobRepository
+                        .findByStatusInAndNextRunTimeBefore(
+                                List.of(JobStatus.SCHEDULED),
+                                LocalDateTime.now()
+                        );
+
+        assertFalse(jobs.isEmpty());
+
+        assertEquals(
+                "Repo Test Job",
+                jobs.get(0).getName()
+        );
+    }
+
+    @Test
+    void shouldCountJobsByStatus() {
+
+        Job successJob = Job.builder()
+                .name("Success Job")
+                .jobType(JobType.EMAIL)
+                .payload("SUCCESS")
+                .status(JobStatus.SUCCESS)
+                .nextRunTime(LocalDateTime.now())
+                .build();
+
+        Job failedJob = Job.builder()
+                .name("Failed Job")
+                .jobType(JobType.EMAIL)
+                .payload("FAIL")
+                .status(JobStatus.FAILED)
+                .nextRunTime(LocalDateTime.now())
+                .build();
+
+        jobRepository.save(successJob);
+        jobRepository.save(failedJob);
+
+        Long successCount =
+                jobRepository.countByStatus(
+                        JobStatus.SUCCESS
+                );
+
+        Long failedCount =
+                jobRepository.countByStatus(
+                        JobStatus.FAILED
+                );
+
+        assertEquals(1, successCount);
+
+        assertEquals(1, failedCount);
+    }
+}
